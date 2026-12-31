@@ -9,12 +9,12 @@
   <meta name="apple-mobile-web-app-title" content="RoboBạn">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon.png">
-  <title>RoboBạn AI · Xiaozhi Mode</title>
+  <title>RoboBạn AI · Pro</title>
   <style>
     :root {
       --bg-top: #1a2d4d;
       --bg-bot: #0b1324;
-      --panel: rgba(20, 34, 58, .9);
+      --panel: rgba(20, 34, 58, .92);
       --border: #334f73;
       --text: #eef8ff;
       --muted: #a9bdd6;
@@ -55,7 +55,7 @@
     }
     .badge.offline { background: #492838; color: #ffbfd2; }
     .stage {
-      height: 295px;
+      height: 290px;
       display: flex;
       justify-content: center;
       align-items: center;
@@ -73,7 +73,7 @@
       pointer-events: none;
       transition: transform .25s, border-color .25s, box-shadow .25s;
     }
-    .bot.listening ~ .ring, .listening .ring {
+    .listening .ring {
       border-color: rgba(255, 190, 68, .75);
       box-shadow: 0 0 28px rgba(255, 190, 68, .25);
       animation: pulse 1.1s infinite ease-in-out;
@@ -81,12 +81,12 @@
     .speaking .ring {
       border-color: rgba(70, 240, 166, .8);
       box-shadow: 0 0 32px rgba(70, 240, 166, .28);
-      animation: pulse .65s infinite ease-in-out;
+      animation: pulse .6s infinite ease-in-out;
     }
     .thinking .ring {
       border-style: dashed;
-      border-color: rgba(56, 232, 255, .8);
-      animation: spin 2.2s linear infinite;
+      border-color: rgba(56, 232, 255, .85);
+      animation: spin 2s linear infinite;
     }
     @keyframes pulse { 50% { transform: scale(1.08); } }
     @keyframes spin { to { transform: rotate(360deg); } }
@@ -189,12 +189,12 @@
     .row:first-child { margin-top: 0; }
     .row input, .row select { flex: 1; min-width: 0; }
     .chat {
-      max-height: 180px; overflow-y: auto; display: flex; flex-direction: column; gap: 7px;
+      max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 7px;
       margin-top: 8px;
     }
-    .msg { padding: 9px 12px; border-radius: 13px; font-size: 14px; line-height: 1.45; }
+    .msg { padding: 9px 12px; border-radius: 13px; font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
     .msg.user { background: #173a5e; align-self: flex-end; max-width: 86%; }
-    .msg.bot { background: #122136; border: 1px solid #2b4463; align-self: flex-start; max-width: 92%; }
+    .msg.bot { background: #122136; border: 1px solid #2b4463; align-self: flex-start; max-width: 94%; }
     label { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-top: 8px; }
     label input { width: auto; }
     details.panel summary { cursor: pointer; font-weight: 650; }
@@ -242,40 +242,48 @@
 
     <section class="panel">
       <div class="row">
-        <button class="primary" id="mic">🎤 Giữ/Bấm nói</button>
+        <button class="primary" id="mic">🎤 Bật rảnh tay</button>
         <button id="stopAudio">⏹ Tắt tiếng</button>
         <button id="reset">↺ Đặt lại</button>
       </div>
       <div class="row">
-        <input id="text" placeholder="Hỏi chuyện hoặc ra lệnh (VD: quay trái, kể chuyện ngắn)...">
+        <input id="text" placeholder="Hỏi giá vàng, Toán Lý Hóa, hoặc ra lệnh...">
         <button class="primary" id="send">Gửi</button>
       </div>
-      <label><input type="checkbox" id="ttsOn" checked> Đọc phản hồi (TTS + âm báo nếu thiếu giọng vi-VN)</label>
-      <label><input type="checkbox" id="autoMic"> Tự mở lại mic sau khi nói xong (kiểu Xiaozhi)</label>
+      <label><input type="checkbox" id="ttsOn" checked> Đọc phản hồi bằng giọng nói (TTS + âm báo)</label>
+      <label><input type="checkbox" id="handsFree" checked> Rảnh tay: tự nghe từ khóa "Robot ơi"</label>
+      <label><input type="checkbox" id="useSearch" checked> Bật Google Search (tra giá vàng, tin tức hôm nay)</label>
     </section>
 
     <section class="panel">
       <strong>💬 Hội thoại</strong>
       <div class="chat" id="chat">
-        <div class="msg bot">Chào mày! Bấm <b>Test âm</b> nếu iPhone chưa mở khóa tiếng, rồi thử gọi tao.</div>
+        <div class="msg bot">Chào mày! Vào mục <b>⚙️ Cài đặt AI</b> dán Gemini API Key là tao trả lời được Toán Lý Hóa, đa ngôn ngữ và tra giá vàng hôm nay luôn. Bấm <b>🎤 Bật rảnh tay</b> 1 lần để gọi "Robot ơi" không cần chạm nữa!</div>
       </div>
     </section>
 
     <details class="panel">
-      <summary>⚙️ Cài đặt LLM / Voice Bridge (tuỳ chọn)</summary>
+      <summary>⚙️ Cài đặt AI (Gemini API + Google Search)</summary>
       <div class="field">
-        <small>Endpoint tương thích OpenAI Chat Completions (để trống = chạy offline)</small>
-        <input id="apiUrl" placeholder="https://.../v1/chat/completions">
-      </div>
-      <div class="field">
-        <small>API Key (lưu cục bộ trên máy này)</small>
-        <input id="apiKey" type="password" placeholder="sk-...">
+        <small>Gemini API Key (lấy miễn phí tại Google AI Studio, lưu cục bộ trên máy này)</small>
+        <input id="apiKey" type="password" placeholder="AIzaSy...">
       </div>
       <div class="row">
-        <input id="model" placeholder="Model (VD: gpt-4o-mini / gemini-2.5-flash)">
-        <button id="saveCfg">Lưu</button>
+        <select id="model">
+          <option value="gemini-2.5-flash">gemini-2.5-flash (Nhanh, khuyên dùng)</option>
+          <option value="gemini-2.5-pro">gemini-2.5-pro (Mạnh Toán/Lý/Hóa)</option>
+        </select>
+        <select id="lang">
+          <option value="vi-VN">Tiếng Việt</option>
+          <option value="zh-CN">Tiếng Trung</option>
+          <option value="en-US">English</option>
+        </select>
       </div>
-      <p class="hint">Khi bật LLM, robot có thể trả lời tự nhiên + kèm tag hành động <code>[cmd:nod]</code> để tự quay đầu/nhảy.</p>
+      <div class="row">
+        <button class="primary" id="saveCfg">Lưu cấu hình</button>
+        <button id="clearChat">Xoá lịch sử</button>
+      </div>
+      <p class="hint">Khi có API Key + bật Google Search, robot sẽ tự tra dữ liệu thời gian thực (giá vàng, thời tiết, tỷ giá...) và kèm hành động <code>[cmd:...]</code>.</p>
     </details>
   </main>
 
@@ -285,14 +293,16 @@
     const $ = id => document.getElementById(id);
     const bot = $('bot'), head = $('head'), eyes = [...document.querySelectorAll('.eye')];
 
-    const CFG_KEY = 'roboban_cfg_v1';
+    const CFG_KEY = 'roboban_gemini_cfg_v2';
+    const WAKE_WORDS = ['robot oi', 'robo oi', 'roboban', 'ban oi', 'hey robot'];
     let cfg = JSON.parse(localStorage.getItem(CFG_KEY) || '{}');
-    $('apiUrl').value = cfg.apiUrl || '';
     $('apiKey').value = cfg.apiKey || '';
-    $('model').value = cfg.model || '';
+    $('model').value = cfg.model || 'gemini-2.5-flash';
+    $('lang').value = cfg.lang || 'vi-VN';
 
     let yaw = 0, tilt = 0, zoom = false, busyTimer = null;
-    let audioCtx = null, recognition = null, listening = false, viVoice = null;
+    let audioCtx = null, recognition = null, listening = false, handsFreeActive = false, awakeUntil = 0;
+    let viVoice = null;
     let history = [];
 
     function setState(mode, label) {
@@ -329,7 +339,8 @@
     function pickVoice() {
       if (!('speechSynthesis' in window)) return;
       const vs = speechSynthesis.getVoices();
-      viVoice = vs.find(v => /^vi(-|_|$)/i.test(v.lang)) || null;
+      const target = ($('lang').value || 'vi-VN').split('-')[0];
+      viVoice = vs.find(v => v.lang.toLowerCase().startsWith(target)) || null;
     }
     if ('speechSynthesis' in window) {
       pickVoice();
@@ -348,7 +359,7 @@
       if ('speechSynthesis' in window) {
         try { speechSynthesis.cancel(); } catch (_) {}
       }
-      setState(null, 'Sẵn sàng');
+      if (!listening) setState(null, 'Sẵn sàng');
     }
 
     function speak(text) {
@@ -359,26 +370,31 @@
       if ('speechSynthesis' in window) {
         try {
           speechSynthesis.cancel();
-          const u = new SpeechSynthesisUtterance(text);
-          u.lang = 'vi-VN';
+          const cleanForSpeech = text.replace(/[*#`_]/g, '').slice(0, 600);
+          const u = new SpeechSynthesisUtterance(cleanForSpeech);
+          u.lang = $('lang').value || 'vi-VN';
           if (viVoice) u.voice = viVoice;
           u.rate = 1.02;
-          u.onstart = () => setState('speaking', 'Đang nói...');
+          u.onstart = () => {
+            setState('speaking', 'Đang nói...');
+            if (recognition) try { recognition.stop(); } catch (_) {}
+          };
           u.onend = u.onerror = () => {
             setState(null, 'Sẵn sàng');
-            if ($('autoMic').checked && !listening) startMic();
+            if (handsFreeActive && $('handsFree').checked) {
+              setTimeout(startAlwaysListen, 300);
+            }
           };
           speechSynthesis.speak(u);
-          // Fallback nếu iOS nuốt sự kiện và không phát âm sau 350ms
           setTimeout(() => {
             if (!speechSynthesis.speaking && !bot.classList.contains('speaking')) {
-              chime([520, 740], 0.09);
+              chime([520, 740], 0.08);
             }
           }, 350);
           return;
         } catch (_) {}
       }
-      chime([520, 740], 0.09);
+      chime([520, 740], 0.08);
     }
 
     function setPupils(nx, ny) {
@@ -438,6 +454,41 @@
       return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
     }
 
+    async function askGemini(userText) {
+      const apiKey = $('apiKey').value.trim();
+      const model = $('model').value || 'gemini-2.5-flash';
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+      history.push({ role: 'user', parts: [{ text: userText }] });
+      if (history.length > 12) history = history.slice(-12);
+
+      const body = {
+        systemInstruction: {
+          parts: [{
+            text: 'Bạn là RoboBạn AI kiểu Xiaozhi: thông minh, trả lời ngắn gọn dễ nghe khi đọc thành tiếng (trừ khi user hỏi bài tập Toán/Lý/Hóa thì giải rõ ràng từng bước). Có thể trả lời bằng đúng ngôn ngữ người dùng hỏi. Ở cuối câu có thể gắn tối đa 1 tag hành động: [cmd:nod], [cmd:dance], [cmd:blink], [cmd:left], [cmd:right], [cmd:hello].'
+          }]
+        },
+        contents: history
+      };
+
+      if ($('useSearch').checked) {
+        body.tools = [{ google_search: {} }];
+      }
+
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      const parts = data?.candidates?.[0]?.content?.parts || [];
+      let reply = parts.map(p => p.text || '').join('').trim() || 'Tao chưa lấy được câu trả lời.';
+      history.push({ role: 'model', parts: [{ text: reply }] });
+      return reply;
+    }
+
     async function handleInput(raw) {
       const text = raw.trim();
       if (!text) return;
@@ -445,99 +496,144 @@
       addMsg('user', text);
       const k = norm(text);
 
-      if (k.includes('trai')) return command('left');
-      if (k.includes('phai')) return command('right');
-      if (k.includes('gat')) return command('nod');
-      if (k.includes('lac') || k.includes('nhay') || k.includes('mua')) return command('dance');
-      if (k.includes('chop')) return command('blink');
-      if (k.includes('phong to') || k.includes('can mat')) return command('zoom');
-      if (k.includes('dat lai') || k.includes('ban dau')) return command('reset');
+      // Lệnh điều khiển nhanh offline
+      if (k.length < 25) {
+        if (k.includes('quay trai') || k === 'trai') return command('left');
+        if (k.includes('quay phai') || k === 'phai') return command('right');
+        if (k.includes('gat dau')) return command('nod');
+        if (k.includes('lac lu') || k.includes('nhay di')) return command('dance');
+        if (k.includes('chop mat')) return command('blink');
+        if (k.includes('phong to') || k.includes('can mat')) return command('zoom');
+        if (k.includes('dat lai') || k.includes('ve giua')) return command('reset');
+      }
 
-      if (cfg.apiUrl && cfg.model && navigator.onLine) {
+      if ($('apiKey').value.trim() && navigator.onLine) {
         setState('thinking', 'Đang suy nghĩ...');
-        history.push({ role: 'user', content: text });
-        history = history.slice(-8);
         try {
-          const res = await fetch(cfg.apiUrl, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              ...(cfg.apiKey ? { Authorization: 'Bearer ' + cfg.apiKey } : {})
-            },
-            body: JSON.stringify({
-              model: cfg.model,
-              messages: [
-                { role: 'system', content: 'Bạn là RoboBạn AI kiểu Xiaozhi: trả lời ngắn gọn, tự nhiên bằng tiếng Việt, có thể kèm tối đa 1 tag hành động ở cuối trong nhóm [cmd:nod], [cmd:dance], [cmd:blink], [cmd:left], [cmd:right].' },
-                ...history
-              ]
-            })
-          });
-          const data = await res.json();
-          let reply = data?.choices?.[0]?.message?.content || 'Không nhận được phản hồi từ API.';
+          let reply = await askGemini(text);
           const m = reply.match(/\[cmd:(left|right|nod|dance|blink|reset|hello)\]/i);
           reply = reply.replace(/\[cmd:[^\]]+\]/gi, '').trim();
-          history.push({ role: 'assistant', content: reply });
           if (m) command(m[1].toLowerCase(), true);
           speak(reply);
           return;
-        } catch (_) {
-          speak('Kết nối AI lỗi, tao đang dùng chế độ offline.');
+        } catch (err) {
+          speak('Lỗi kết nối AI (' + err.message + '). Kiểm tra lại API Key hoặc mạng nhé.');
           return;
         }
       }
 
       if (k.includes('chao') || k.includes('robot')) return command('hello');
-      speak('Tao nghe mày nói "' + text + '". Muốn trò chuyện sâu hơn thì cấu hình LLM ở mục cài đặt.');
+      speak('Tao chưa có Gemini API Key nên chưa tra giá vàng hay giải Toán Lý Hóa được. Mày vào mục Cài đặt AI dán Key là chạy ngay!');
     }
 
-    function startMic() {
+    function startAlwaysListen() {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) {
-        addMsg('bot', 'Safari/trình duyệt này không hỗ trợ Web Speech API. Hãy gõ lệnh hoặc cắm backend STT.');
+        addMsg('bot', 'Trình duyệt này không hỗ trợ nhận giọng nói liên tục.');
         return;
       }
-      stopSpeaking();
-      try {
-        recognition = new SR();
-        recognition.lang = 'vi-VN';
-        recognition.interimResults = false;
-        recognition.onstart = () => {
-          listening = true;
-          $('mic').classList.add('listening');
-          $('mic').textContent = '⏹ Dừng nghe';
-          setState('listening', 'Đang nghe...');
-          chime([780, 1040], 0.06);
-        };
-        recognition.onresult = e => handleInput(e.results[0][0].transcript);
-        recognition.onerror = e => addMsg('bot', 'Lỗi micro: ' + e.error);
-        recognition.onend = () => {
-          listening = false;
+      if (recognition) {
+        try { recognition.stop(); } catch (_) {}
+      }
+
+      recognition = new SR();
+      recognition.lang = $('lang').value || 'vi-VN';
+      recognition.continuous = true;
+      recognition.interimResults = false;
+
+      recognition.onstart = () => {
+        listening = true;
+        handsFreeActive = true;
+        $('mic').classList.add('listening');
+        $('mic').textContent = '⏹ Tắt rảnh tay';
+        setState('listening', 'Đang trực ("Robot ơi")');
+      };
+
+      recognition.onresult = (e) => {
+        if (bot.classList.contains('speaking')) return;
+        const last = e.results[e.results.length - 1];
+        const transcript = last[0].transcript.trim();
+        const k = norm(transcript);
+
+        const hasWake = WAKE_WORDS.some(w => k.includes(w));
+        const isAwake = Date.now() < awakeUntil;
+
+        if (hasWake || isAwake) {
+          let clean = transcript;
+          WAKE_WORDS.forEach(w => {
+            const idx = norm(clean).indexOf(w);
+            if (idx !== -1) clean = clean.slice(idx + w.length).trim();
+          });
+          awakeUntil = Date.now() + 18000;
+          if (!clean && hasWake) {
+            chime([780, 1040], 0.08);
+            speak('Ơi, tao nghe đây!');
+            return;
+          }
+          if (clean) handleInput(clean);
+        }
+      };
+
+      recognition.onerror = (e) => {
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+          handsFreeActive = false;
+          addMsg('bot', 'Chưa cấp quyền Micro cho trình duyệt.');
+        }
+      };
+
+      recognition.onend = () => {
+        listening = false;
+        if (handsFreeActive && $('handsFree').checked) {
+          setTimeout(() => {
+            if (handsFreeActive && !bot.classList.contains('speaking')) startAlwaysListen();
+          }, 400);
+        } else {
           $('mic').classList.remove('listening');
-          $('mic').textContent = '🎤 Giữ/Bấm nói';
+          $('mic').textContent = '🎤 Bật rảnh tay';
           if (!bot.classList.contains('speaking') && !bot.classList.contains('thinking')) {
             setState(null, 'Sẵn sàng');
           }
-        };
-        recognition.start();
-      } catch (_) {}
+        }
+      };
+
+      try { recognition.start(); } catch (_) {}
     }
 
     $('testAudio').onclick = () => {
       unlockAudio();
       chime([587, 880, 1174], 0.08);
-      speak('Âm thanh đã mở khóa. Giọng ' + (viVoice ? viVoice.name : 'mặc định hệ thống') + '.');
+      speak('Âm thanh đã sẵn sàng.');
     };
     $('stopAudio').onclick = stopSpeaking;
-    $('mic').onclick = () => (listening && recognition ? recognition.stop() : startMic());
+    $('mic').onclick = () => {
+      unlockAudio();
+      if (handsFreeActive) {
+        handsFreeActive = false;
+        if (recognition) recognition.stop();
+      } else {
+        $('handsFree').checked = true;
+        startAlwaysListen();
+      }
+    };
     $('reset').onclick = () => command('reset');
     $('send').onclick = () => { handleInput($('text').value); $('text').value = ''; };
     $('text').addEventListener('keydown', e => { if (e.key === 'Enter') $('send').click(); });
     document.querySelectorAll('[data-cmd]').forEach(b => b.addEventListener('click', () => command(b.dataset.cmd)));
     bot.addEventListener('click', () => { unlockAudio(); command('nod'); });
+    $('lang').onchange = () => { pickVoice(); };
     $('saveCfg').onclick = () => {
-      cfg = { apiUrl: $('apiUrl').value.trim(), apiKey: $('apiKey').value.trim(), model: $('model').value.trim() };
+      cfg = {
+        apiKey: $('apiKey').value.trim(),
+        model: $('model').value,
+        lang: $('lang').value
+      };
       localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
-      addMsg('bot', 'Đã lưu cấu hình LLM cục bộ.');
+      pickVoice();
+      addMsg('bot', 'Đã lưu cấu hình AI.');
+    };
+    $('clearChat').onclick = () => {
+      history = [];
+      $('chat').innerHTML = '<div class="msg bot">Đã xoá lịch sử hội thoại.</div>';
     };
 
     function net() {
