@@ -1,4 +1,577 @@
-<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101a30"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="RoboBạn"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png"><title>RoboBạn AI</title><style>
-:root{font-family:system-ui,-apple-system,sans-serif;color:#eef8ff;background:#101a30}*{box-sizing:border-box}body{margin:0;min-height:100dvh;background:radial-gradient(ellipse at top,#243c61,#101a30 70%)}main{max-width:520px;margin:auto;padding:calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 22px)}header{display:flex;justify-content:space-between;align-items:center}h1{font-size:22px;margin:0}small,.muted{color:#b9c8dc}.badge{background:#28475b;color:#a7f9df;padding:7px 11px;border-radius:20px;font-size:12px}.stage{height:340px;display:flex;justify-content:center;align-items:center;perspective:650px;overflow:hidden}.bot{display:flex;flex-direction:column;align-items:center;transition:transform .35s;transform-style:preserve-3d}.head{width:180px;height:156px;background:linear-gradient(140deg,#fff,#b9c9d9);border-radius:46%;padding:20px 11px;box-shadow:inset -14px -8px 17px #91a1b4,0 15px 24px #0005;transition:transform .4s}.face{height:112px;border-radius:40%;background:#071827;display:flex;justify-content:space-evenly;align-items:center;overflow:hidden}.eye{width:43px;height:57px;border-radius:50%;background:#4ceeff;box-shadow:0 0 20px #31c8ed;position:relative;transition:transform .15s}.eye:after{content:'';position:absolute;left:10px;top:10px;width:13px;height:14px;border-radius:50%;background:white}.neck{width:39px;height:25px;background:#647c90;margin-top:-4px}.body{width:156px;height:105px;background:linear-gradient(125deg,#f6fbff,#afc2d4);border-radius:48% 48% 25% 25%;display:grid;place-items:center;box-shadow:inset -10px -6px 14px #8b9eb2}.speaker{width:60px;height:24px;border-radius:8px;background:repeating-linear-gradient(90deg,#50677e 0 3px,transparent 3px 7px)}.base{width:176px;height:20px;border-radius:50%;background:#536d85;margin-top:-5px}.zoom .body,.zoom .neck,.zoom .base{visibility:hidden}.zoom .head{transform:scale(1.55)!important}.zoom .bot{transform:none!important}.panel{background:#1d2e49;border:1px solid #37506e;border-radius:18px;padding:14px;margin:10px 0}button{border:1px solid #506b88;background:#304966;color:#fff;border-radius:13px;padding:12px;font-weight:650;cursor:pointer;touch-action:manipulation}button:focus-visible,input:focus-visible{outline:3px solid #70e6ff}button.primary{background:#087fa5;border-color:#17add6}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}input{width:100%;border:1px solid #55708c;border-radius:12px;padding:13px;background:#101f35;color:white;font-size:16px}.row{display:flex;gap:8px;margin-top:9px}.row input{flex:1;min-width:0}.log{min-height:65px;line-height:1.5;white-space:pre-wrap}label{display:flex;align-items:center;gap:8px;font-size:14px}label input{width:auto}.hint{font-size:12px;line-height:1.5;color:#b9c8dc}body.zoom .stage{height:340px}</style></head><body><main><header><div><h1>🤖 RoboBạn AI</h1><small>Nguyên mẫu robot ô tô trên iPhone</small></div><span class="badge" id="network">Đang kiểm tra</span></header><section class="stage" aria-label="Robot mô phỏng"><div class="bot" id="bot"><div class="head" id="head"><div class="face"><div class="eye"></div><div class="eye"></div></div></div><div class="neck"></div><div class="body"><div class="speaker"></div></div><div class="base"></div></div></section><div class="grid"><button data-cmd="left">↶ Quay trái</button><button data-cmd="nod">↕ Gật đầu</button><button data-cmd="right">↷ Quay phải</button><button data-cmd="dance">♫ Lắc lư</button><button data-cmd="blink">👀 Chớp mắt</button><button data-cmd="zoom">🔎 Cận mặt</button></div><section class="panel"><div class="row"><button class="primary" id="mic">🎤 Nói lệnh</button><button id="hello">🔊 Nói thử</button><button id="reset">↺ Đặt lại</button></div><p class="hint">Nhận giọng nói phụ thuộc Safari/iOS và có thể cần Internet. Nếu không dùng được micro, hãy nhập lệnh bên dưới.</p><div class="row"><input id="text" aria-label="Nhập câu nói" placeholder="Ví dụ: Robot ơi, quay trái"><button class="primary" id="send">Gửi</button></div><p><label><input type="checkbox" id="voice" checked> Robot đọc phản hồi bằng giọng nói</label></p></section><section class="panel"><strong>💬 Robot trả lời</strong><p class="log" id="reply" aria-live="polite">Chào mày! Tao đã sẵn sàng. Thử gọi tao nhé!</p><div class="hint" id="status">Chế độ mô phỏng, lệnh cơ bản chạy offline.</div></section><p class="hint">Bản này chưa kết nối mô hình AI hội thoại hay phần cứng. Chuyển động chỉ là mô phỏng; định hướng người nói bằng nhiều micro sẽ được thử trên robot thật.</p></main><script>
-(()=>{'use strict';const $=id=>document.getElementById(id),bot=$('bot'),head=$('head'),eyes=[...document.querySelectorAll('.eye')];let angle=0,zoom=false,timer=0;function network(){ $('network').textContent=navigator.onLine?'● Có mạng':'● Offline'}window.addEventListener('online',network);window.addEventListener('offline',network);network();function speak(t){$('reply').textContent=t;if($('voice').checked&&'speechSynthesis'in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='vi-VN';u.rate=.95;speechSynthesis.speak(u)}}function move(a,tilt=0){angle=Math.max(-70,Math.min(70,a));bot.style.transform=`rotate(${tilt}deg)`;head.style.transform=`rotateY(${angle}deg)`}function blink(){eyes.forEach(e=>e.style.transform='scaleY(.08)');setTimeout(()=>eyes.forEach(e=>e.style.transform='scaleY(1)'),180)}function command(cmd){clearInterval(timer);if(cmd==='left'){move(angle-35);speak('Tao quay sang trái đây!')}else if(cmd==='right'){move(angle+35);speak('Tao quay sang phải đây!')}else if(cmd==='nod'){move(angle);head.style.transform=`rotateY(${angle}deg) rotateX(24deg)`;setTimeout(()=>move(angle),550);speak('Tao đang gật đầu!')}else if(cmd==='dance'){let i=0;timer=setInterval(()=>{move(angle,Math.sin(++i*.8)*12);if(i>12){clearInterval(timer);move(angle)}},170);speak('Nhảy cùng tao nào!')}else if(cmd==='blink'){blink();speak('Tao vừa chớp mắt!')}else if(cmd==='zoom'){zoom=!zoom;document.body.classList.toggle('zoom',zoom);speak(zoom?'Đang phóng to khuôn mặt.':'Đang xem toàn thân.')}else if(cmd==='reset'){zoom=false;document.body.classList.remove('zoom');move(0);speak('Tao đã trở lại vị trí ban đầu.')}else if(cmd==='hello'){blink();speak('Xin chào! Tao là RoboBạn, người bạn đồng hành tương lai của mày!')}}function interpret(t){t=t.trim().toLowerCase();if(!t){$('reply').textContent='Hãy nhập một câu lệnh nhé.';return}if(t.includes('trái'))command('left');else if(t.includes('phải'))command('right');else if(t.includes('gật'))command('nod');else if(t.includes('lắc')||t.includes('nhảy')||t.includes('múa'))command('dance');else if(t.includes('chớp'))command('blink');else if(t.includes('phóng to')||t.includes('cận mặt'))command('zoom');else if(t.includes('đặt lại')||t.includes('ban đầu'))command('reset');else if(t.includes('chào')||t.includes('robot ơi')||t.includes('tên'))command('hello');else speak('Tao nghe mày nói: '+t+'. Hiện tại tao mới hiểu các lệnh chuyển động cơ bản thôi.')}document.querySelectorAll('[data-cmd]').forEach(b=>b.addEventListener('click',()=>command(b.dataset.cmd)));$('hello').onclick=()=>command('hello');$('reset').onclick=()=>command('reset');$('send').onclick=()=>{interpret($('text').value);$('text').value=''};$('text').addEventListener('keydown',e=>{if(e.key==='Enter')$('send').click()});$('mic').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){$('reply').textContent='Safari trên máy này không hỗ trợ nhận giọng nói qua Web Speech API. Hãy dùng ô nhập lệnh.';return}try{const r=new SR();r.lang='vi-VN';r.interimResults=false;r.onresult=e=>interpret(e.results[0][0].transcript);r.onerror=e=>$('reply').textContent='Không nhận được giọng nói ('+e.error+'). Hãy kiểm tra quyền micro hoặc nhập lệnh.';r.start();$('reply').textContent='Đang nghe...'}catch(e){$('reply').textContent='Không mở được micro. Hãy thử nhập lệnh.'}};setInterval(blink,4800);if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));})();
-</script></body></html>
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101a30">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="RoboBạn">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon.png">
+  <title>RoboBạn AI</title>
+  <style>
+    :root {
+      --bg-top: #243c61;
+      --bg-bot: #101a30;
+      --panel: #1d2e49;
+      --border: #37506e;
+      --text: #eef8ff;
+      --muted: #b9c8dc;
+      --eye: #4ceeff;
+      --eye-glow: #31c8ed;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      background: var(--bg-bot);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background: radial-gradient(ellipse at top, var(--bg-top), var(--bg-bot) 70%);
+    }
+    main {
+      max-width: 540px;
+      margin: auto;
+      padding: calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 24px);
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    h1 { font-size: 22px; margin: 0; }
+    small, .muted, .hint { color: var(--muted); }
+    .badge {
+      background: #28475b;
+      color: #a7f9df;
+      padding: 7px 11px;
+      border-radius: 20px;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .badge.offline {
+      background: #4b2d3b;
+      color: #ffc2d4;
+    }
+    .stage {
+      height: 330px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      perspective: 760px;
+      overflow: hidden;
+      position: relative;
+      user-select: none;
+    }
+    .stage::after {
+      content: '';
+      position: absolute;
+      bottom: 24px;
+      width: 190px;
+      height: 24px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(0,0,0,.45), transparent 72%);
+      filter: blur(4px);
+      transition: transform .35s ease, opacity .35s ease;
+    }
+    .bot {
+      --tilt: 0deg;
+      --bob: 0px;
+      --scale: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform: translateY(var(--bob)) rotate(var(--tilt)) scale(var(--scale));
+      transition: transform .35s cubic-bezier(.22, 1, .36, 1);
+      transform-style: preserve-3d;
+      cursor: pointer;
+    }
+    .head {
+      --yaw: 0deg;
+      --pitch: 0deg;
+      width: 184px;
+      height: 158px;
+      background: linear-gradient(140deg, #fff, #b9c9d9);
+      border-radius: 46%;
+      padding: 20px 12px;
+      box-shadow: inset -14px -8px 17px #91a1b4, 0 15px 24px rgba(0,0,0,.35);
+      transform: rotateY(var(--yaw)) rotateX(var(--pitch));
+      transition: transform .38s cubic-bezier(.22, 1, .36, 1);
+      position: relative;
+    }
+    .antenna {
+      position: absolute;
+      top: -16px;
+      left: 50%;
+      width: 8px;
+      height: 18px;
+      margin-left: -4px;
+      background: #7d95ab;
+      border-radius: 6px 6px 0 0;
+    }
+    .antenna::after {
+      content: '';
+      position: absolute;
+      top: -8px;
+      left: -3px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #53f3ff;
+      box-shadow: 0 0 12px #31c8ed;
+      transition: background .25s, box-shadow .25s;
+    }
+    .bot.listening .antenna::after {
+      background: #ffcf5c;
+      box-shadow: 0 0 16px #ffaa00;
+    }
+    .bot.speaking .antenna::after {
+      background: #6effb2;
+      box-shadow: 0 0 16px #27e08a;
+    }
+    .face {
+      height: 114px;
+      border-radius: 40%;
+      background: #071827;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      overflow: hidden;
+      padding: 10px 14px;
+      border: 2px solid rgba(185, 238, 255, .12);
+    }
+    .eyes {
+      width: 100%;
+      display: flex;
+      justify-content: space-evenly;
+      align-items: center;
+    }
+    .eye {
+      --lx: 0px;
+      --ly: 0px;
+      --blink: 1;
+      width: 44px;
+      height: 56px;
+      border-radius: 50%;
+      background: var(--eye);
+      box-shadow: 0 0 20px var(--eye-glow);
+      position: relative;
+      transform: translate(var(--lx), var(--ly)) scaleY(var(--blink));
+      transition: transform .16s ease, height .2s ease, border-radius .2s ease, background .25s ease;
+    }
+    .eye::after {
+      content: '';
+      position: absolute;
+      left: 10px;
+      top: 10px;
+      width: 13px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fff;
+    }
+    .bot.happy .eye {
+      height: 24px;
+      border-radius: 26px 26px 8px 8px;
+    }
+    .mouth {
+      width: 34px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(76, 238, 255, .45);
+      transition: width .2s, height .2s, border-radius .2s, background .2s;
+    }
+    .bot.speaking .mouth {
+      width: 44px;
+      height: 14px;
+      border-radius: 6px 6px 14px 14px;
+      background: #6effb2;
+      animation: talk .28s infinite alternate ease-in-out;
+    }
+    @keyframes talk {
+      from { height: 5px; width: 28px; }
+      to { height: 16px; width: 48px; }
+    }
+    .neck {
+      width: 40px;
+      height: 24px;
+      background: linear-gradient(90deg, #4b6175, #7d95ab, #4b6175);
+      margin-top: -4px;
+    }
+    .body {
+      width: 158px;
+      height: 104px;
+      background: linear-gradient(125deg, #f6fbff, #afc2d4);
+      border-radius: 48% 48% 25% 25%;
+      display: grid;
+      place-items: center;
+      box-shadow: inset -10px -6px 14px #8b9eb2;
+    }
+    .speaker {
+      width: 62px;
+      height: 24px;
+      border-radius: 8px;
+      background: repeating-linear-gradient(90deg, #50677e 0 3px, transparent 3px 7px);
+    }
+    .base {
+      width: 178px;
+      height: 20px;
+      border-radius: 50%;
+      background: #536d85;
+      margin-top: -5px;
+    }
+    .zoom .body, .zoom .neck, .zoom .base {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .25s ease;
+    }
+    .zoom .bot {
+      --scale: 1.48;
+      --bob: 58px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px;
+      margin: 10px 0;
+    }
+    button {
+      border: 1px solid #506b88;
+      background: #304966;
+      color: #fff;
+      border-radius: 13px;
+      padding: 12px;
+      font-weight: 650;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    button:active { transform: scale(.98); }
+    button:focus-visible, input:focus-visible { outline: 3px solid #70e6ff; }
+    button.primary { background: #087fa5; border-color: #17add6; }
+    button.listening { background: #a85b00; border-color: #ffbe44; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    input {
+      width: 100%;
+      border: 1px solid #55708c;
+      border-radius: 12px;
+      padding: 13px;
+      background: #101f35;
+      color: #fff;
+      font-size: 16px;
+    }
+    .row { display: flex; gap: 8px; margin-top: 9px; }
+    .row:first-child { margin-top: 0; }
+    .row input { flex: 1; min-width: 0; }
+    .log { min-height: 60px; line-height: 1.5; white-space: pre-wrap; margin: 8px 0; }
+    label { display: flex; align-items: center; gap: 8px; font-size: 14px; margin-top: 10px; }
+    label input { width: auto; }
+    .hint { font-size: 12px; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>🤖 RoboBạn AI</h1>
+        <small>Nguyên mẫu robot ô tô trên iPhone</small>
+      </div>
+      <span class="badge" id="network">Đang kiểm tra</span>
+    </header>
+
+    <section class="stage" aria-label="Robot mô phỏng">
+      <div class="bot" id="bot" title="Chạm để tương tác">
+        <div class="head" id="head">
+          <div class="antenna"></div>
+          <div class="face">
+            <div class="eyes">
+              <div class="eye"></div>
+              <div class="eye"></div>
+            </div>
+            <div class="mouth"></div>
+          </div>
+        </div>
+        <div class="neck"></div>
+        <div class="body"><div class="speaker"></div></div>
+        <div class="base"></div>
+      </div>
+    </section>
+
+    <div class="grid">
+      <button data-cmd="left">↶ Quay trái</button>
+      <button data-cmd="nod">↕ Gật đầu</button>
+      <button data-cmd="right">↷ Quay phải</button>
+      <button data-cmd="dance">♫ Lắc lư</button>
+      <button data-cmd="blink">👀 Chớp mắt</button>
+      <button data-cmd="zoom">🔎 Cận mặt</button>
+    </div>
+
+    <section class="panel">
+      <div class="row">
+        <button class="primary" id="mic">🎤 Nói lệnh</button>
+        <button id="hello">🔊 Nói thử</button>
+        <button id="reset">↺ Đặt lại</button>
+      </div>
+      <p class="hint">Nhận giọng nói phụ thuộc Safari/iOS và có thể cần mạng. Nếu micro không khả dụng, hãy gõ lệnh bên dưới.</p>
+      <div class="row">
+        <input id="text" aria-label="Nhập câu nói" placeholder="Ví dụ: Robot ơi, quay trái">
+        <button class="primary" id="send">Gửi</button>
+      </div>
+      <label><input type="checkbox" id="voice" checked> Robot đọc phản hồi bằng giọng nói</label>
+    </section>
+
+    <section class="panel">
+      <strong>💬 Robot trả lời</strong>
+      <p class="log" id="reply" aria-live="polite">Chào mày! Tao đã sẵn sàng. Thử gọi tao nhé!</p>
+      <div class="hint" id="status">Chế độ mô phỏng · lệnh cơ bản chạy offline.</div>
+    </section>
+  </main>
+
+  <script>
+  (() => {
+    'use strict';
+    const $ = id => document.getElementById(id);
+    const bot = $('bot');
+    const head = $('head');
+    const eyes = [...document.querySelectorAll('.eye')];
+
+    let yaw = 0;
+    let tilt = 0;
+    let zoom = false;
+    let busyTimer = null;
+    let recognition = null;
+    let listening = false;
+    let viVoice = null;
+
+    function pickVietnameseVoice() {
+      if (!('speechSynthesis' in window)) return;
+      const voices = speechSynthesis.getVoices();
+      viVoice = voices.find(v => /vi/i.test(v.lang)) || null;
+    }
+    if ('speechSynthesis' in window) {
+      pickVietnameseVoice();
+      speechSynthesis.onvoiceschanged = pickVietnameseVoice;
+    }
+
+    function updateNetwork() {
+      const online = navigator.onLine;
+      const badge = $('network');
+      badge.textContent = online ? '● Có mạng' : '● Offline';
+      badge.classList.toggle('offline', !online);
+    }
+    window.addEventListener('online', updateNetwork);
+    window.addEventListener('offline', updateNetwork);
+    updateNetwork();
+
+    function setPupils(nx, ny) {
+      const lx = Math.max(-9, Math.min(9, nx));
+      const ly = Math.max(-7, Math.min(7, ny));
+      eyes.forEach(e => {
+        e.style.setProperty('--lx', lx + 'px');
+        e.style.setProperty('--ly', ly + 'px');
+      });
+    }
+
+    function renderPose() {
+      bot.style.setProperty('--tilt', tilt + 'deg');
+      head.style.setProperty('--yaw', yaw + 'deg');
+      setPupils(yaw * 0.14, 0);
+    }
+
+    function speak(text) {
+      $('reply').textContent = text;
+      if (!$('voice').checked || !('speechSynthesis' in window)) return;
+      try {
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'vi-VN';
+        if (viVoice) u.voice = viVoice;
+        u.rate = 0.98;
+        u.onstart = () => bot.classList.add('speaking');
+        u.onend = u.onerror = () => bot.classList.remove('speaking');
+        speechSynthesis.speak(u);
+      } catch (_) {
+        bot.classList.remove('speaking');
+      }
+    }
+
+    function blink() {
+      eyes.forEach(e => e.style.setProperty('--blink', '0.08'));
+      setTimeout(() => eyes.forEach(e => e.style.setProperty('--blink', '1')), 170);
+    }
+
+    function clearMotion() {
+      clearTimeout(busyTimer);
+      busyTimer = null;
+      tilt = 0;
+      head.style.setProperty('--pitch', '0deg');
+      bot.classList.remove('happy');
+    }
+
+    function command(cmd) {
+      clearMotion();
+      if (cmd === 'left') {
+        yaw = Math.max(-65, yaw - 32);
+        renderPose();
+        speak('Tao quay sang trái đây!');
+      } else if (cmd === 'right') {
+        yaw = Math.min(65, yaw + 32);
+        renderPose();
+        speak('Tao quay sang phải đây!');
+      } else if (cmd === 'nod') {
+        head.style.setProperty('--pitch', '22deg');
+        setPupils(yaw * 0.14, 5);
+        busyTimer = setTimeout(() => {
+          head.style.setProperty('--pitch', '0deg');
+          setPupils(yaw * 0.14, 0);
+        }, 520);
+        speak('Tao đang gật đầu!');
+      } else if (cmd === 'dance') {
+        bot.classList.add('happy');
+        const seq = [-14, 14, -12, 12, -8, 8, 0];
+        let i = 0;
+        const step = () => {
+          tilt = seq[i++];
+          renderPose();
+          if (i < seq.length) {
+            busyTimer = setTimeout(step, 175);
+          } else {
+            bot.classList.remove('happy');
+          }
+        };
+        step();
+        speak('Nhảy cùng tao nào!');
+      } else if (cmd === 'blink') {
+        blink();
+        speak('Tao vừa chớp mắt!');
+      } else if (cmd === 'zoom') {
+        zoom = !zoom;
+        document.body.classList.toggle('zoom', zoom);
+        speak(zoom ? 'Đang phóng to khuôn mặt.' : 'Đang xem toàn thân.');
+      } else if (cmd === 'reset') {
+        zoom = false;
+        yaw = 0;
+        tilt = 0;
+        document.body.classList.remove('zoom');
+        head.style.setProperty('--pitch', '0deg');
+        renderPose();
+        speak('Tao đã trở lại vị trí ban đầu.');
+      } else if (cmd === 'hello') {
+        bot.classList.add('happy');
+        blink();
+        busyTimer = setTimeout(() => bot.classList.remove('happy'), 1200);
+        speak('Xin chào! Tao là RoboBạn, người bạn đồng hành của mày.');
+      }
+    }
+
+    function normalizeVi(s) {
+      return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    }
+
+    function interpret(raw) {
+      const text = raw.trim();
+      if (!text) {
+        $('reply').textContent = 'Hãy nhập một câu lệnh nhé.';
+        return;
+      }
+      const k = normalizeVi(text);
+      if (k.includes('trai')) return command('left');
+      if (k.includes('phai')) return command('right');
+      if (k.includes('gat')) return command('nod');
+      if (k.includes('lac') || k.includes('nhay') || k.includes('mua')) return command('dance');
+      if (k.includes('chop')) return command('blink');
+      if (k.includes('phong to') || k.includes('can mat')) return command('zoom');
+      if (k.includes('dat lai') || k.includes('ban dau') || k.includes('giua')) return command('reset');
+      if (k.includes('chao') || k.includes('robot oi') || k.includes('ten')) return command('hello');
+      speak('Tao nghe mày nói: "' + text + '". Hiện tại tao mới hiểu các lệnh chuyển động cơ bản.');
+    }
+
+    document.querySelectorAll('[data-cmd]').forEach(b =>
+      b.addEventListener('click', () => command(b.dataset.cmd))
+    );
+    $('hello').onclick = () => command('hello');
+    $('reset').onclick = () => command('reset');
+    $('send').onclick = () => {
+      interpret($('text').value);
+      $('text').value = '';
+    };
+    $('text').addEventListener('keydown', e => {
+      if (e.key === 'Enter') $('send').click();
+    });
+
+    bot.addEventListener('click', () => {
+      blink();
+      const pool = ['nod', 'blink', 'hello'];
+      command(pool[Math.floor(Math.random() * pool.length)]);
+    });
+
+    function setListening(on) {
+      listening = on;
+      bot.classList.toggle('listening', on);
+      $('mic').classList.toggle('listening', on);
+      $('mic').textContent = on ? '⏹ Dừng nghe' : '🎤 Nói lệnh';
+      $('status').textContent = on
+        ? 'Đang nghe giọng nói...'
+        : 'Chế độ mô phỏng · lệnh cơ bản chạy offline.';
+    }
+
+    $('mic').onclick = () => {
+      if (listening && recognition) {
+        recognition.stop();
+        return;
+      }
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        $('reply').textContent = 'Trình duyệt này không hỗ trợ Web Speech API. Hãy nhập lệnh ở ô bên dưới.';
+        return;
+      }
+      try {
+        recognition = new SR();
+        recognition.lang = 'vi-VN';
+        recognition.interimResults = false;
+        recognition.onstart = () => {
+          setListening(true);
+          $('reply').textContent = 'Đang nghe...';
+        };
+        recognition.onresult = e => {
+          const transcript = e.results[0][0].transcript;
+          interpret(transcript);
+        };
+        recognition.onerror = e => {
+          $('reply').textContent = 'Không nhận được giọng nói (' + e.error + '). Kiểm tra quyền micro hoặc nhập lệnh.';
+        };
+        recognition.onend = () => setListening(false);
+        recognition.start();
+      } catch (_) {
+        setListening(false);
+        $('reply').textContent = 'Không mở được micro. Hãy thử nhập lệnh.';
+      }
+    };
+
+    // Chớp mắt tự nhiên + thở nhẹ
+    setInterval(() => {
+      if (!bot.classList.contains('speaking')) blink();
+    }, 4600);
+
+    setInterval(() => {
+      if (zoom || busyTimer) return;
+      const t = Date.now() / 1100;
+      bot.style.setProperty('--bob', (Math.sin(t) * 3.5).toFixed(1) + 'px');
+    }, 90);
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  })();
+  </script>
+</body>
+</html>
