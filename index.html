@@ -252,38 +252,42 @@
       </div>
       <label><input type="checkbox" id="ttsOn" checked> Đọc phản hồi bằng giọng nói (TTS + âm báo)</label>
       <label><input type="checkbox" id="handsFree" checked> Rảnh tay: tự nghe từ khóa "Robot ơi"</label>
-      <label><input type="checkbox" id="useSearch" checked> Bật Google Search (tra giá vàng, tin tức hôm nay)</label>
+      <label><input type="checkbox" id="useSearch" checked> Bật Google Search (tự tắt nếu key Free bị chặn)</label>
     </section>
 
     <section class="panel">
       <strong>💬 Hội thoại</strong>
       <div class="chat" id="chat">
-        <div class="msg bot">Chào mày! Vào mục <b>⚙️ Cài đặt AI</b> dán Gemini API Key là tao trả lời được Toán Lý Hóa, đa ngôn ngữ và tra giá vàng hôm nay luôn. Bấm <b>🎤 Bật rảnh tay</b> 1 lần để gọi "Robot ơi" không cần chạm nữa!</div>
+        <div class="msg bot">Chào mày! Vào mục <b>⚙️ Cài đặt AI</b> dán Key → bấm <b>Dò model</b> để chọn đúng model khả dụng, rồi bấm <b>Lưu cấu hình</b> nhé!</div>
       </div>
     </section>
 
-    <details class="panel">
-      <summary>⚙️ Cài đặt AI (Gemini API + Google Search)</summary>
+    <details class="panel" open>
+      <summary>⚙️ Cài đặt AI (Gemini API + Dò model)</summary>
       <div class="field">
-        <small>Gemini API Key (lấy miễn phí tại Google AI Studio, lưu cục bộ trên máy này)</small>
-        <input id="apiKey" type="password" placeholder="AIzaSy...">
+        <small>Gemini API Key (lưu cục bộ trên máy này)</small>
+        <input id="apiKey" type="password" placeholder="Dán API Key vào đây...">
       </div>
       <div class="row">
-        <select id="model">
-          <option value="gemini-2.5-flash">gemini-2.5-flash (Nhanh, khuyên dùng)</option>
-          <option value="gemini-2.5-pro">gemini-2.5-pro (Mạnh Toán/Lý/Hóa)</option>
-        </select>
+        <input id="model" list="modelList" placeholder="Tên model (VD: gemini-2.0-flash)">
+        <datalist id="modelList">
+          <option value="gemini-2.5-flash"></option>
+          <option value="gemini-2.0-flash"></option>
+          <option value="gemini-1.5-flash"></option>
+          <option value="gemini-2.5-pro"></option>
+        </datalist>
+        <button id="detectModels">🔍 Dò model</button>
+      </div>
+      <div class="row">
         <select id="lang">
           <option value="vi-VN">Tiếng Việt</option>
           <option value="zh-CN">Tiếng Trung</option>
           <option value="en-US">English</option>
         </select>
-      </div>
-      <div class="row">
         <button class="primary" id="saveCfg">Lưu cấu hình</button>
         <button id="clearChat">Xoá lịch sử</button>
       </div>
-      <p class="hint">Khi có API Key + bật Google Search, robot sẽ tự tra dữ liệu thời gian thực (giá vàng, thời tiết, tỷ giá...) và kèm hành động <code>[cmd:...]</code>.</p>
+      <p class="hint" id="modelHint">Mẹo: nếu gặp HTTP 404, bấm <b>Dò model</b> để xem chính xác API Key này dùng được model nào.</p>
     </details>
   </main>
 
@@ -293,7 +297,7 @@
     const $ = id => document.getElementById(id);
     const bot = $('bot'), head = $('head'), eyes = [...document.querySelectorAll('.eye')];
 
-    const CFG_KEY = 'roboban_gemini_cfg_v2';
+    const CFG_KEY = 'roboban_gemini_cfg_v3';
     const WAKE_WORDS = ['robot oi', 'robo oi', 'roboban', 'ban oi', 'hey robot'];
     let cfg = JSON.parse(localStorage.getItem(CFG_KEY) || '{}');
     $('apiKey').value = cfg.apiKey || '';
@@ -454,40 +458,90 @@
       return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
     }
 
+    async function callGemini(model, apiKey, payload) {
+      const cleanModel = model.replace(/^models\//, '').trim();
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      return { ok: res.ok, status: res.status, data };
+    }
+
     async function askGemini(userText) {
       const apiKey = $('apiKey').value.trim();
-      const model = $('model').value || 'gemini-2.5-flash';
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const model = ($('model').value || 'gemini-2.5-flash').trim();
 
       history.push({ role: 'user', parts: [{ text: userText }] });
       if (history.length > 12) history = history.slice(-12);
 
-      const body = {
+      const baseBody = {
         systemInstruction: {
           parts: [{
-            text: 'Bạn là RoboBạn AI kiểu Xiaozhi: thông minh, trả lời ngắn gọn dễ nghe khi đọc thành tiếng (trừ khi user hỏi bài tập Toán/Lý/Hóa thì giải rõ ràng từng bước). Có thể trả lời bằng đúng ngôn ngữ người dùng hỏi. Ở cuối câu có thể gắn tối đa 1 tag hành động: [cmd:nod], [cmd:dance], [cmd:blink], [cmd:left], [cmd:right], [cmd:hello].'
+            text: 'Bạn là RoboBạn AI kiểu Xiaozhi: thông minh, trả lời ngắn gọn dễ nghe khi đọc thành tiếng (trừ khi hỏi bài tập Toán/Lý/Hóa thì giải rõ từng bước). Trả lời đúng ngôn ngữ người dùng hỏi. Có thể gắn tối đa 1 tag ở cuối: [cmd:nod], [cmd:dance], [cmd:blink], [cmd:left], [cmd:right], [cmd:hello].'
           }]
         },
         contents: history
       };
 
-      if ($('useSearch').checked) {
-        body.tools = [{ google_search: {} }];
+      let payload = $('useSearch').checked
+        ? { ...baseBody, tools: [{ google_search: {} }] }
+        : baseBody;
+
+      let out = await callGemini(model, apiKey, payload);
+
+      // Nếu bật Search bị 400/404, tự động thử lại không kèm Search
+      if (!out.ok && $('useSearch').checked && (out.status === 400 || out.status === 404)) {
+        out = await callGemini(model, apiKey, baseBody);
       }
 
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      });
+      if (!out.ok) {
+        const msg = out.data?.error?.message || ('HTTP ' + out.status);
+        throw new Error(msg);
+      }
 
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const data = await res.json();
-      const parts = data?.candidates?.[0]?.content?.parts || [];
-      let reply = parts.map(p => p.text || '').join('').trim() || 'Tao chưa lấy được câu trả lời.';
+      const parts = out.data?.candidates?.[0]?.content?.parts || [];
+      const reply = parts.map(p => p.text || '').join('').trim() || 'Tao chưa lấy được câu trả lời.';
       history.push({ role: 'model', parts: [{ text: reply }] });
       return reply;
     }
+
+    $('detectModels').onclick = async () => {
+      const key = $('apiKey').value.trim();
+      if (!key) {
+        $('modelHint').textContent = 'Hãy dán API Key trước khi bấm Dò model.';
+        return;
+      }
+      $('modelHint').textContent = 'Đang dò danh sách model hợp lệ...';
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data?.error?.message || ('HTTP ' + res.status));
+        }
+        const names = (data.models || [])
+          .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+          .map(m => m.name.replace(/^models\//, ''));
+        if (!names.length) throw new Error('Không tìm thấy model nào hỗ trợ generateContent.');
+
+        const dl = $('modelList');
+        dl.innerHTML = '';
+        names.forEach(n => {
+          const opt = document.createElement('option');
+          opt.value = n;
+          dl.appendChild(opt);
+        });
+        const preferred = names.find(n => /flash/i.test(n)) || names[0];
+        $('model').value = preferred;
+        $('modelHint').textContent = `Đã tìm thấy ${names.length} model. Tự chọn: ${preferred}`;
+        addMsg('bot', `Đã dò xong ${names.length} model! Đang chọn: ${preferred}. Bấm Lưu cấu hình rồi test nhé.`);
+      } catch (err) {
+        $('modelHint').textContent = 'Lỗi dò model: ' + err.message;
+        addMsg('bot', 'Không dò được model (' + err.message + '). Nếu báo key không hợp lệ, hãy tạo key mới trên Google AI Studio.');
+      }
+    };
 
     async function handleInput(raw) {
       const text = raw.trim();
@@ -496,7 +550,6 @@
       addMsg('user', text);
       const k = norm(text);
 
-      // Lệnh điều khiển nhanh offline
       if (k.length < 25) {
         if (k.includes('quay trai') || k === 'trai') return command('left');
         if (k.includes('quay phai') || k === 'phai') return command('right');
@@ -517,13 +570,14 @@
           speak(reply);
           return;
         } catch (err) {
-          speak('Lỗi kết nối AI (' + err.message + '). Kiểm tra lại API Key hoặc mạng nhé.');
+          addMsg('bot', 'Lỗi AI: ' + err.message);
+          setState(null, 'Sẵn sàng');
           return;
         }
       }
 
       if (k.includes('chao') || k.includes('robot')) return command('hello');
-      speak('Tao chưa có Gemini API Key nên chưa tra giá vàng hay giải Toán Lý Hóa được. Mày vào mục Cài đặt AI dán Key là chạy ngay!');
+      speak('Tao chưa có API Key nên chưa tra cứu hay giải bài được. Mày vào Cài đặt AI dán Key rồi bấm Dò model nhé!');
     }
 
     function startAlwaysListen() {
@@ -532,9 +586,7 @@
         addMsg('bot', 'Trình duyệt này không hỗ trợ nhận giọng nói liên tục.');
         return;
       }
-      if (recognition) {
-        try { recognition.stop(); } catch (_) {}
-      }
+      if (recognition) { try { recognition.stop(); } catch (_) {} }
 
       recognition = new SR();
       recognition.lang = $('lang').value || 'vi-VN';
@@ -554,7 +606,6 @@
         const last = e.results[e.results.length - 1];
         const transcript = last[0].transcript.trim();
         const k = norm(transcript);
-
         const hasWake = WAKE_WORDS.some(w => k.includes(w));
         const isAwake = Date.now() < awakeUntil;
 
@@ -599,37 +650,28 @@
       try { recognition.start(); } catch (_) {}
     }
 
-    $('testAudio').onclick = () => {
-      unlockAudio();
-      chime([587, 880, 1174], 0.08);
-      speak('Âm thanh đã sẵn sàng.');
-    };
+    $('testAudio').onclick = () => { unlockAudio(); chime([587, 880, 1174], 0.08); speak('Âm thanh đã sẵn sàng.'); };
     $('stopAudio').onclick = stopSpeaking;
     $('mic').onclick = () => {
       unlockAudio();
-      if (handsFreeActive) {
-        handsFreeActive = false;
-        if (recognition) recognition.stop();
-      } else {
-        $('handsFree').checked = true;
-        startAlwaysListen();
-      }
+      if (handsFreeActive) { handsFreeActive = false; if (recognition) recognition.stop(); }
+      else { $('handsFree').checked = true; startAlwaysListen(); }
     };
     $('reset').onclick = () => command('reset');
     $('send').onclick = () => { handleInput($('text').value); $('text').value = ''; };
     $('text').addEventListener('keydown', e => { if (e.key === 'Enter') $('send').click(); });
     document.querySelectorAll('[data-cmd]').forEach(b => b.addEventListener('click', () => command(b.dataset.cmd)));
     bot.addEventListener('click', () => { unlockAudio(); command('nod'); });
-    $('lang').onchange = () => { pickVoice(); };
+    $('lang').onchange = () => pickVoice();
     $('saveCfg').onclick = () => {
       cfg = {
         apiKey: $('apiKey').value.trim(),
-        model: $('model').value,
+        model: $('model').value.trim() || 'gemini-2.5-flash',
         lang: $('lang').value
       };
       localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
       pickVoice();
-      addMsg('bot', 'Đã lưu cấu hình AI.');
+      addMsg('bot', 'Đã lưu cấu hình AI (model: ' + cfg.model + ').');
     };
     $('clearChat').onclick = () => {
       history = [];
