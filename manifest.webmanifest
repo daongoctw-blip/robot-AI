@@ -1,0 +1,1 @@
+{"name":"RoboBạn AI - Robot ô tô","short_name":"RoboBạn","description":"Mô phỏng robot AI với mắt và chuyển động, lệnh offline","lang":"vi","start_url":"./index.html","scope":"./","display":"standalone","background_color":"#101a30","theme_color":"#101a30","icons":[{"src":"icon.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
