@@ -258,7 +258,7 @@
     <section class="panel">
       <strong>💬 Hội thoại</strong>
       <div class="chat" id="chat">
-        <div class="msg bot">Chào mày! Vào mục <b>⚙️ Cài đặt AI</b> dán Key → bấm <b>Dò model</b> để chọn đúng model khả dụng, rồi bấm <b>Lưu cấu hình</b> nhé!</div>
+        <div class="msg bot">Chào mày! Vào mục <b>⚙️ Cài đặt AI</b> dán Key → bấm <b>Dò model</b> để chọn đúng model chat khả dụng, rồi bấm <b>Lưu cấu hình</b> nhé!</div>
       </div>
     </section>
 
@@ -269,7 +269,7 @@
         <input id="apiKey" type="password" placeholder="Dán API Key vào đây...">
       </div>
       <div class="row">
-        <input id="model" list="modelList" placeholder="Tên model (VD: gemini-2.0-flash)">
+        <input id="model" list="modelList" placeholder="Tên model (VD: gemini-2.5-flash)">
         <datalist id="modelList">
           <option value="gemini-2.5-flash"></option>
           <option value="gemini-2.0-flash"></option>
@@ -287,7 +287,7 @@
         <button class="primary" id="saveCfg">Lưu cấu hình</button>
         <button id="clearChat">Xoá lịch sử</button>
       </div>
-      <p class="hint" id="modelHint">Mẹo: nếu gặp HTTP 404, bấm <b>Dò model</b> để xem chính xác API Key này dùng được model nào.</p>
+      <p class="hint" id="modelHint">Mẹo: bấm <b>Dò model</b> để tự lọc model chat (bỏ qua TTS/audio/image/live).</p>
     </details>
   </main>
 
@@ -297,11 +297,13 @@
     const $ = id => document.getElementById(id);
     const bot = $('bot'), head = $('head'), eyes = [...document.querySelectorAll('.eye')];
 
-    const CFG_KEY = 'roboban_gemini_cfg_v3';
+    const CFG_KEY = 'roboban_gemini_cfg_v4';
     const WAKE_WORDS = ['robot oi', 'robo oi', 'roboban', 'ban oi', 'hey robot'];
+    const NON_CHAT_MODEL_RE = /(tts|audio|image|live|embedding|imagen|veo)/i;
+
     let cfg = JSON.parse(localStorage.getItem(CFG_KEY) || '{}');
     $('apiKey').value = cfg.apiKey || '';
-    $('model').value = cfg.model || 'gemini-2.5-flash';
+    $('model').value = (cfg.model && !NON_CHAT_MODEL_RE.test(cfg.model)) ? cfg.model : 'gemini-2.5-flash';
     $('lang').value = cfg.lang || 'vi-VN';
 
     let yaw = 0, tilt = 0, zoom = false, busyTimer = null;
@@ -474,6 +476,10 @@
       const apiKey = $('apiKey').value.trim();
       const model = ($('model').value || 'gemini-2.5-flash').trim();
 
+      if (NON_CHAT_MODEL_RE.test(model)) {
+        throw new Error(`Model "${model}" không hỗ trợ chat văn bản. Hãy chọn model chat như gemini-2.5-flash.`);
+      }
+
       history.push({ role: 'user', parts: [{ text: userText }] });
       if (history.length > 12) history = history.slice(-12);
 
@@ -492,7 +498,6 @@
 
       let out = await callGemini(model, apiKey, payload);
 
-      // Nếu bật Search bị 400/404, tự động thử lại không kèm Search
       if (!out.ok && $('useSearch').checked && (out.status === 400 || out.status === 404)) {
         out = await callGemini(model, apiKey, baseBody);
       }
@@ -514,7 +519,7 @@
         $('modelHint').textContent = 'Hãy dán API Key trước khi bấm Dò model.';
         return;
       }
-      $('modelHint').textContent = 'Đang dò danh sách model hợp lệ...';
+      $('modelHint').textContent = 'Đang dò danh sách model chat hợp lệ...';
       try {
         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
         const data = await res.json().catch(() => ({}));
@@ -526,20 +531,30 @@
           .map(m => m.name.replace(/^models\//, ''));
         if (!names.length) throw new Error('Không tìm thấy model nào hỗ trợ generateContent.');
 
+        const chatModels = names.filter(n => !NON_CHAT_MODEL_RE.test(n));
+        const listForUi = chatModels.length ? chatModels : names;
+
         const dl = $('modelList');
         dl.innerHTML = '';
-        names.forEach(n => {
+        listForUi.forEach(n => {
           const opt = document.createElement('option');
           opt.value = n;
           dl.appendChild(opt);
         });
-        const preferred = names.find(n => /flash/i.test(n)) || names[0];
+
+        const preferred =
+          chatModels.find(n => /gemini-2\.5-flash$/i.test(n)) ||
+          chatModels.find(n => /gemini-2\.0-flash$/i.test(n)) ||
+          chatModels.find(n => /flash/i.test(n)) ||
+          chatModels[0] ||
+          names[0];
+
         $('model').value = preferred;
-        $('modelHint').textContent = `Đã tìm thấy ${names.length} model. Tự chọn: ${preferred}`;
-        addMsg('bot', `Đã dò xong ${names.length} model! Đang chọn: ${preferred}. Bấm Lưu cấu hình rồi test nhé.`);
+        $('modelHint').textContent = `Tìm thấy ${chatModels.length}/${names.length} model chat. Đã chọn: ${preferred}`;
+        addMsg('bot', `Đã lọc ${chatModels.length} model chat (bỏ qua TTS/audio/live). Đang chọn: ${preferred}. Bấm Lưu cấu hình rồi test nhé.`);
       } catch (err) {
         $('modelHint').textContent = 'Lỗi dò model: ' + err.message;
-        addMsg('bot', 'Không dò được model (' + err.message + '). Nếu báo key không hợp lệ, hãy tạo key mới trên Google AI Studio.');
+        addMsg('bot', 'Không dò được model (' + err.message + '). Kiểm tra lại API Key trên Google AI Studio.');
       }
     };
 
@@ -664,9 +679,14 @@
     bot.addEventListener('click', () => { unlockAudio(); command('nod'); });
     $('lang').onchange = () => pickVoice();
     $('saveCfg').onclick = () => {
+      const modelVal = $('model').value.trim() || 'gemini-2.5-flash';
+      if (NON_CHAT_MODEL_RE.test(modelVal)) {
+        addMsg('bot', `Model "${modelVal}" không phải model chat. Hãy chọn model khác rồi lưu lại.`);
+        return;
+      }
       cfg = {
         apiKey: $('apiKey').value.trim(),
-        model: $('model').value.trim() || 'gemini-2.5-flash',
+        model: modelVal,
         lang: $('lang').value
       };
       localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
