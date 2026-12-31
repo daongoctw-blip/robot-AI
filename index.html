@@ -250,7 +250,7 @@
         <input id="text" placeholder="Hỏi giá vàng, Toán Lý Hóa, hoặc ra lệnh...">
         <button class="primary" id="send">Gửi</button>
       </div>
-      <label><input type="checkbox" id="ttsOn" checked> Đọc phản hồi bằng giọng nói (TTS + âm báo)</label>
+      <label><input type="checkbox" id="ttsOn" checked> Đọc phản hồi (Cloud TTS nếu có, fallback giọng máy)</label>
       <label><input type="checkbox" id="handsFree" checked> Rảnh tay: tự nghe từ khóa "Robot ơi"</label>
       <label><input type="checkbox" id="useSearch" checked> Bật Google Search (tự tắt nếu key Free bị chặn)</label>
     </section>
@@ -258,25 +258,32 @@
     <section class="panel">
       <strong>💬 Hội thoại</strong>
       <div class="chat" id="chat">
-        <div class="msg bot">Chào mày! Vào mục <b>⚙️ Cài đặt AI</b> dán Key → bấm <b>Dò model</b> để chọn đúng model chat khả dụng, rồi bấm <b>Lưu cấu hình</b> nhé!</div>
+        <div class="msg bot">Chào mày! Vào mục <b>⚙️ Cài đặt AI</b> dán Key → bấm <b>Dò model</b> → bấm <b>Lưu cấu hình</b> nhé!</div>
       </div>
     </section>
 
     <details class="panel" open>
-      <summary>⚙️ Cài đặt AI (Gemini API + Dò model)</summary>
+      <summary>⚙️ Cài đặt AI (Gemini API + Cloud TTS)</summary>
       <div class="field">
         <small>Gemini API Key (lưu cục bộ trên máy này)</small>
         <input id="apiKey" type="password" placeholder="Dán API Key vào đây...">
       </div>
       <div class="row">
-        <input id="model" list="modelList" placeholder="Tên model (VD: gemini-2.5-flash)">
+        <input id="model" list="modelList" placeholder="Tên model (VD: gemini-3.5-flash-lite)">
         <datalist id="modelList">
+          <option value="gemini-3.5-flash-lite"></option>
           <option value="gemini-2.5-flash"></option>
           <option value="gemini-2.0-flash"></option>
-          <option value="gemini-1.5-flash"></option>
-          <option value="gemini-2.5-pro"></option>
         </datalist>
         <button id="detectModels">🔍 Dò model</button>
+      </div>
+      <div class="field">
+        <small>TTS Endpoint (tuỳ chọn - trả về audio/mpeg, để trống dùng giọng máy)</small>
+        <input id="ttsUrl" placeholder="https://your-worker.workers.dev/tts">
+      </div>
+      <div class="field">
+        <small>Voice ID (tuỳ chọn, VD: vi-VN-HoaiMyNeural hoặc voice_id)</small>
+        <input id="ttsVoice" placeholder="vi-VN-HoaiMyNeural">
       </div>
       <div class="row">
         <select id="lang">
@@ -287,7 +294,7 @@
         <button class="primary" id="saveCfg">Lưu cấu hình</button>
         <button id="clearChat">Xoá lịch sử</button>
       </div>
-      <p class="hint" id="modelHint">Mẹo: bấm <b>Dò model</b> để tự lọc model chat (bỏ qua TTS/audio/image/live).</p>
+      <p class="hint" id="modelHint">Mẹo: không dán key trả phí TTS lên giao diện công khai; nên đặt ở Worker/backend.</p>
     </details>
   </main>
 
@@ -297,17 +304,20 @@
     const $ = id => document.getElementById(id);
     const bot = $('bot'), head = $('head'), eyes = [...document.querySelectorAll('.eye')];
 
-    const CFG_KEY = 'roboban_gemini_cfg_v4';
+    const CFG_KEY = 'roboban_gemini_cfg_v6';
+    const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
     const WAKE_WORDS = ['robot oi', 'robo oi', 'roboban', 'ban oi', 'hey robot'];
     const NON_CHAT_MODEL_RE = /(tts|audio|image|live|embedding|imagen|veo)/i;
 
     let cfg = JSON.parse(localStorage.getItem(CFG_KEY) || '{}');
     $('apiKey').value = cfg.apiKey || '';
-    $('model').value = (cfg.model && !NON_CHAT_MODEL_RE.test(cfg.model)) ? cfg.model : 'gemini-2.5-flash';
+    $('model').value = (cfg.model && !NON_CHAT_MODEL_RE.test(cfg.model)) ? cfg.model : DEFAULT_MODEL;
+    $('ttsUrl').value = cfg.ttsUrl || '';
+    $('ttsVoice').value = cfg.ttsVoice || '';
     $('lang').value = cfg.lang || 'vi-VN';
 
     let yaw = 0, tilt = 0, zoom = false, busyTimer = null;
-    let audioCtx = null, recognition = null, listening = false, handsFreeActive = false, awakeUntil = 0;
+    let audioCtx = null, currentAudio = null, recognition = null, listening = false, handsFreeActive = false, awakeUntil = 0;
     let viVoice = null;
     let history = [];
 
@@ -362,16 +372,63 @@
     }
 
     function stopSpeaking() {
+      if (currentAudio) {
+        try { currentAudio.pause(); currentAudio.src = ''; } catch (_) {}
+        currentAudio = null;
+      }
       if ('speechSynthesis' in window) {
         try { speechSynthesis.cancel(); } catch (_) {}
       }
       if (!listening) setState(null, 'Sẵn sàng');
     }
 
-    function speak(text) {
+    async function speakCloud(text) {
+      const url = ($('ttsUrl').value || '').trim();
+      if (!url || !navigator.onLine) return false;
+
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text: text.replace(/[*#`_]/g, '').slice(0, 600),
+          lang: $('lang').value || 'vi-VN',
+          voice: ($('ttsVoice').value || '').trim()
+        })
+      });
+      if (!res.ok) return false;
+
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const audio = new Audio(objUrl);
+      currentAudio = audio;
+
+      setState('speaking', 'Đang nói...');
+      if (recognition) try { recognition.stop(); } catch (_) {}
+
+      await new Promise((resolve, reject) => {
+        audio.onended = audio.onerror = () => {
+          URL.revokeObjectURL(objUrl);
+          currentAudio = null;
+          resolve();
+        };
+        audio.play().catch(reject);
+      });
+
+      setState(null, 'Sẵn sàng');
+      if (handsFreeActive && $('handsFree').checked) {
+        setTimeout(startAlwaysListen, 300);
+      }
+      return true;
+    }
+
+    async function speak(text) {
       addMsg('bot', text);
       if (!$('ttsOn').checked) return;
       unlockAudio();
+
+      try {
+        if (await speakCloud(text)) return;
+      } catch (_) {}
 
       if ('speechSynthesis' in window) {
         try {
@@ -474,10 +531,10 @@
 
     async function askGemini(userText) {
       const apiKey = $('apiKey').value.trim();
-      const model = ($('model').value || 'gemini-2.5-flash').trim();
+      const model = ($('model').value || DEFAULT_MODEL).trim();
 
       if (NON_CHAT_MODEL_RE.test(model)) {
-        throw new Error(`Model "${model}" không hỗ trợ chat văn bản. Hãy chọn model chat như gemini-2.5-flash.`);
+        throw new Error(`Model "${model}" không hỗ trợ chat văn bản. Hãy chọn model chat như ${DEFAULT_MODEL}.`);
       }
 
       history.push({ role: 'user', parts: [{ text: userText }] });
@@ -543,8 +600,9 @@
         });
 
         const preferred =
-          chatModels.find(n => /gemini-2\.5-flash$/i.test(n)) ||
-          chatModels.find(n => /gemini-2\.0-flash$/i.test(n)) ||
+          chatModels.find(n => /gemini-3\.5-flash-lite$/i.test(n)) ||
+          chatModels.find(n => /gemini-3\..*flash/i.test(n)) ||
+          chatModels.find(n => /flash-lite/i.test(n)) ||
           chatModels.find(n => /flash/i.test(n)) ||
           chatModels[0] ||
           names[0];
@@ -679,7 +737,7 @@
     bot.addEventListener('click', () => { unlockAudio(); command('nod'); });
     $('lang').onchange = () => pickVoice();
     $('saveCfg').onclick = () => {
-      const modelVal = $('model').value.trim() || 'gemini-2.5-flash';
+      const modelVal = $('model').value.trim() || DEFAULT_MODEL;
       if (NON_CHAT_MODEL_RE.test(modelVal)) {
         addMsg('bot', `Model "${modelVal}" không phải model chat. Hãy chọn model khác rồi lưu lại.`);
         return;
@@ -687,6 +745,8 @@
       cfg = {
         apiKey: $('apiKey').value.trim(),
         model: modelVal,
+        ttsUrl: $('ttsUrl').value.trim(),
+        ttsVoice: $('ttsVoice').value.trim(),
         lang: $('lang').value
       };
       localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
